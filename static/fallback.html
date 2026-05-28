@@ -53,6 +53,25 @@
   .btn:hover { background: var(--border); }
   .btn.accent { background: var(--accent-dim); border-color: var(--accent-dim); color: #fff; }
 
+  /* Toggle Switch */
+  .auto-wake {
+    display: flex; align-items: center; gap: 6px;
+    font-size: 12px; color: var(--text-muted);
+  }
+  .auto-wake.enabled { color: var(--success); }
+  .toggle {
+    width: 36px; height: 20px; background: var(--border);
+    border-radius: 10px; cursor: pointer; position: relative;
+    transition: background .2s;
+  }
+  .toggle.on { background: var(--success); }
+  .toggle::after {
+    content: ''; position: absolute; top: 2px; left: 2px;
+    width: 16px; height: 16px; background: #fff;
+    border-radius: 50%; transition: left .2s;
+  }
+  .toggle.on::after { left: 18px; }
+
   .content {
     flex: 1; display: flex; flex-direction: column;
     align-items: center; justify-content: center; padding: 24px;
@@ -87,6 +106,10 @@
 <div class="header">
   <div class="status-dot" id="status-dot"></div>
   <span class="header-title">DeepAgent Gateway</span>
+  <div class="auto-wake enabled" id="auto-wake-box">
+    <span>Auto-Wake</span>
+    <div class="toggle on" id="auto-wake-toggle" onclick="toggleAutoWake()"></div>
+  </div>
   <span class="header-sub" id="status-label">Server offline</span>
   <button class="btn" onclick="wakeServer()">Wake Server</button>
 </div>
@@ -119,11 +142,46 @@
 const API = '/api/gateway';
 let pollTimer = null;
 let wasOnline = false;
+let autoWake = true;
 
 async function init() {
+  await loadSettings();
   await checkStatus();
   await loadQueueCount();
   pollTimer = setInterval(checkStatus, 5000);
+}
+
+async function loadSettings() {
+  try {
+    const r = await fetch(API + '/settings');
+    const s = await r.json();
+    autoWake = s.auto_wake;
+    updateToggle();
+  } catch(e) {}
+}
+
+function updateToggle() {
+  const toggle = document.getElementById('auto-wake-toggle');
+  const box = document.getElementById('auto-wake-box');
+  if (autoWake) {
+    toggle.classList.add('on');
+    box.classList.add('enabled');
+  } else {
+    toggle.classList.remove('on');
+    box.classList.remove('enabled');
+  }
+}
+
+async function toggleAutoWake() {
+  autoWake = !autoWake;
+  updateToggle();
+  try {
+    await fetch(API + '/settings', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({auto_wake: autoWake})
+    });
+  } catch(e) {}
 }
 
 async function checkStatus() {
@@ -137,7 +195,6 @@ async function checkStatus() {
         document.getElementById('status-dot').style.background = 'var(--success)';
         document.getElementById('status-dot').style.animation = 'none';
         document.getElementById('status-label').textContent = 'Server online';
-        // Gateway flushed queue automatically, redirect to real UI
         setTimeout(() => location.reload(), 2000);
       }
     } else {

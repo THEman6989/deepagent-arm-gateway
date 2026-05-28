@@ -41,6 +41,11 @@ CREATE TABLE IF NOT EXISTS gateway_events (
     created_at TEXT DEFAULT (datetime('now'))
 );
 
+CREATE TABLE IF NOT EXISTS gateway_settings (
+    key TEXT PRIMARY KEY,
+    value TEXT
+);
+
 CREATE INDEX IF NOT EXISTS idx_messages_session ON messages(session_id);
 CREATE INDEX IF NOT EXISTS idx_messages_status ON messages(status);
 CREATE INDEX IF NOT EXISTS idx_media_message ON media(message_id);
@@ -97,3 +102,21 @@ async def vacuum_if_needed(db: aiosqlite.Connection):
     if count > 0 and count % 1000 == 0:
         logger.info("Running VACUUM (event count: %d)", count)
         await db.execute("VACUUM")
+
+
+async def get_setting(db: aiosqlite.Connection, key: str, default: str = "") -> str:
+    """Liest eine Einstellung aus gateway_settings."""
+    cursor = await db.execute(
+        "SELECT value FROM gateway_settings WHERE key = ?", (key,)
+    )
+    row = await cursor.fetchone()
+    return row["value"] if row else default
+
+
+async def set_setting(db: aiosqlite.Connection, key: str, value: str) -> None:
+    """Speichert eine Einstellung in gateway_settings."""
+    await db.execute(
+        "INSERT OR REPLACE INTO gateway_settings (key, value) VALUES (?, ?)",
+        (key, value),
+    )
+    await db.commit()

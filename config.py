@@ -36,6 +36,10 @@ AI_STACK_QUEUE_INGEST_TOKEN = os.environ.get(
 WAKE_MODE = os.environ.get("WAKE_MODE", "none")  # wol | http | none
 WAKE_WOL_MAC = os.environ.get("WAKE_WOL_MAC", "")
 WAKE_HTTP_URL = os.environ.get("WAKE_HTTP_URL", "")
+WAKE_UNRAID_URL = os.environ.get("WAKE_UNRAID_URL", "")
+WAKE_AUTO_ENABLED = os.environ.get(
+    "WAKE_AUTO_ENABLED", "true"
+).lower() in {"1", "true", "yes", "on"}
 
 # --- Storage ---
 GATEWAY_DB_PATH = os.environ.get(

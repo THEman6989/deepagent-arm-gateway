@@ -26,8 +26,10 @@ from .config import (
     GATEWAY_ADMIN_TOKEN,
     GATEWAY_LOG_LEVEL,
     GATEWAY_MEDIA_BASE_URL,
+    WAKE_AUTO_ENABLED,
+    WAKE_UNRAID_URL,
 )
-from .db import get_db, log_event, vacuum_if_needed
+from .db import get_db, log_event, vacuum_if_needed, get_setting, set_setting
 from .proxy import proxy_request
 from .queue import (
     enqueue_message,
@@ -140,6 +142,14 @@ async def _health_check_loop():
                 _server_online = False
                 logger.info("Target server is OFFLINE")
                 await log_event(_db, "server_down", "Target unreachable")
+                # Auto-wake: check saved setting + Unraid URL
+                try:
+                    auto_wake = await get_setting(_db, "auto_wake", "true" if WAKE_AUTO_ENABLED else "false")
+                    if auto_wake == "true":
+                        logger.info("Auto-wake triggered")
+                        await _auto_wake(_db, _httpx_client)
+                except Exception as e:
+                    logger.error("Auto-wake failed: %s", e)
 
         await asyncio.sleep(HEALTH_CHECK_INTERVAL)
 
@@ -321,6 +331,53 @@ async def gateway_media_list():
             d["url"] = f"/api/gateway/media/{d['id']}"
         media_list.append(d)
     return {"media": media_list, "count": len(media_list)}
+
+
+@app.get("/api/gateway/settings")
+async def gateway_get_settings():
+    """Gibt die aktuellen Einstellungen zurück."""
+    auto_wake = await get_setting(
+        _db, "auto_wake", "true" if WAKE_AUTO_ENABLED else "false"
+    )
+    return {
+        "auto_wake": auto_wake == "true",
+        "auto_wake_enabled_default": WAKE_AUTO_ENABLED,
+        "wake_unraid_url": WAKE_UNRAID_URL,
+    }
+
+
+@app.post("/api/gateway/settings")
+async def gateway_set_settings(request: Request):
+    """Speichert Einstellungen (auto_wake toggle)."""
+    try:
+        body = await request.json()
+    except Exception:
+        raise HTTPException(400, "Invalid JSON")
+
+    if "auto_wake" in body:
+        val = "true" if body["auto_wake"] else "false"
+        await set_setting(_db, "auto_wake", val)
+        await log_event(_db, "setting_changed", f"auto_wake={val}")
+        return {"ok": True, "auto_wake": body["auto_wake"]}
+
+    return {"ok": False, "error": "no supported settings"}
+
+
+async def _auto_wake(db, httpx_client):
+    """Sendet auto-wake: Unraid URL + WoL/HTTP je nach WAKE_MODE."""
+    from .wake import send_wake
+
+    # 1. Unraid URL (VM-Host)
+    if WAKE_UNRAID_URL:
+        try:
+            resp = await httpx_client.post(WAKE_UNRAID_URL, timeout=10.0)
+            logger.info("Unraid wake: %s -> %s", WAKE_UNRAID_URL, resp.status_code)
+            await log_event(db, "auto_wake_unraid", f"status={resp.status_code}")
+        except Exception as e:
+            logger.warning("Unraid wake failed: %s", e)
+
+    # 2. Standard wake (WoL oder HTTP)
+    await send_wake(db, httpx_client)
 
 
 # =============================================================================
