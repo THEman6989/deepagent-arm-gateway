@@ -1,141 +1,218 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-joy-color-scheme="dark">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>DeepAgent — Offline</title>
 <style>
   :root {
-    --bg: #0d1117;
-    --surface: #161b22;
-    --border: #30363d;
-    --text: #c9d1d9;
-    --text-muted: #8b949e;
-    --accent: #58a6ff;
-    --accent-dim: #1f6feb;
-    --danger: #f85149;
-    --success: #3fb950;
-    --warn: #d29922;
-    --radius: 8px;
-    --font: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    --bg: #0f0f0f;
+    --surface: #1a1a1a;
+    --border: #2d2d2d;
+    --border-light: #232323;
+    --text: #f3f4f6;
+    --text-secondary: #9ca3af;
+    --text-tertiary: #6b7280;
+    --brand: #2dd4bf;
+    --brand-dim: #14b8a6;
+    --user-msg: #076699;
+    --danger: #f87171;
+    --success: #34d399;
+    --warn: #fbbf24;
+    --radius: 12px;
+    --font: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+    --font-mono: 'SF Mono', Monaco, 'Cascadia Code', 'Roboto Mono', Consolas, 'Courier New', monospace;
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
   body {
     font-family: var(--font);
     background: var(--bg);
     color: var(--text);
-    height: 100dvh;
     display: flex;
     flex-direction: column;
     overflow: hidden;
+    -webkit-font-smoothing: antialiased;
   }
+  *:focus { outline-color: var(--brand); }
+
+  /* Header — matches DeepAgentUI top bar */
   .header {
     background: var(--surface);
     border-bottom: 1px solid var(--border);
     padding: 10px 16px;
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 12px;
     flex-shrink: 0;
   }
-  .status-dot {
-    width: 10px; height: 10px; border-radius: 50%;
-    background: var(--danger); animation: pulse 1.5s infinite;
+  .logo {
+    width: 28px; height: 28px; border-radius: 7px;
+    background: linear-gradient(135deg, var(--brand), #0d9488);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 14px; font-weight: 700; color: #0f0f0f; flex-shrink: 0;
   }
-  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.3} }
-  .header-title { font-size: 15px; font-weight: 600; }
-  .header-sub { font-size: 12px; color: var(--text-muted); margin-left: auto; }
-  .btn {
-    background: var(--surface); border: 1px solid var(--border);
-    color: var(--text); padding: 6px 14px; border-radius: var(--radius);
-    cursor: pointer; font-size: 13px;
+  .header-title {
+    font-size: 15px; font-weight: 600; color: var(--text);
+    letter-spacing: -0.01em;
   }
-  .btn:hover { background: var(--border); }
-  .btn.accent { background: var(--accent-dim); border-color: var(--accent-dim); color: #fff; }
+  .header-actions { margin-left: auto; display: flex; align-items: center; gap: 8px; }
 
-  /* Toggle Switch */
+  .status-dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: var(--danger); flex-shrink: 0;
+    animation: pulse 2s infinite;
+  }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
+  .status-dot.online { background: var(--success); animation: none; }
+
+  /* Auto-Wake toggle */
   .auto-wake {
-    display: flex; align-items: center; gap: 6px;
-    font-size: 12px; color: var(--text-muted);
+    display: flex; align-items: center; gap: 5px;
+    font-size: 11px; color: var(--text-tertiary);
+    user-select: none;
   }
-  .auto-wake.enabled { color: var(--success); }
+  .auto-wake.on { color: var(--brand); }
   .toggle {
-    width: 36px; height: 20px; background: var(--border);
-    border-radius: 10px; cursor: pointer; position: relative;
-    transition: background .2s;
+    width: 32px; height: 18px; background: var(--border);
+    border-radius: 9px; cursor: pointer; position: relative;
+    transition: background .15s;
   }
-  .toggle.on { background: var(--success); }
+  .toggle.on { background: var(--brand); }
   .toggle::after {
     content: ''; position: absolute; top: 2px; left: 2px;
-    width: 16px; height: 16px; background: #fff;
-    border-radius: 50%; transition: left .2s;
+    width: 14px; height: 14px; background: #fff;
+    border-radius: 50%; transition: transform .15s;
   }
-  .toggle.on::after { left: 18px; }
+  .toggle.on::after { transform: translateX(14px); }
 
+  /* Status label */
+  .status-label {
+    font-size: 12px; color: var(--text-tertiary);
+  }
+
+  /* Buttons */
+  .btn {
+    background: var(--surface); border: 1px solid var(--border);
+    color: var(--text-secondary); padding: 5px 12px;
+    border-radius: 8px; cursor: pointer; font-size: 12px;
+    font-family: var(--font); transition: all .12s;
+    white-space: nowrap;
+  }
+  .btn:hover { background: #252525; color: var(--text); border-color: #3d3d3d; }
+  .btn.primary {
+    background: var(--brand-dim); border-color: var(--brand-dim);
+    color: #0f0f0f; font-weight: 600;
+  }
+  .btn.primary:hover { background: var(--brand); }
+
+  /* Content area */
   .content {
     flex: 1; display: flex; flex-direction: column;
-    align-items: center; justify-content: center; padding: 24px;
-    text-align: center; gap: 16px;
+    align-items: center; justify-content: center;
+    padding: 32px 24px; text-align: center; gap: 12px;
   }
-  .icon { font-size: 48px; opacity: .5; }
-  .title { font-size: 18px; font-weight: 600; }
-  .subtitle { font-size: 14px; color: var(--text-muted); line-height: 1.6; max-width: 400px; }
-  .queue-count { font-size: 13px; color: var(--warn); }
+  .icon-offline {
+    width: 56px; height: 56px; border-radius: 14px;
+    background: #1a1a1a; border: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 24px;
+  }
+  .title { font-size: 17px; font-weight: 600; letter-spacing: -0.01em; }
+  .subtitle {
+    font-size: 13px; color: var(--text-tertiary);
+    line-height: 1.6; max-width: 380px;
+  }
+  .queue-badge {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 4px 10px; border-radius: 20px;
+    background: rgba(251,191,36,0.10); color: var(--warn);
+    font-size: 12px; font-weight: 500;
+  }
 
+  /* Input area */
   .input-area {
-    background: var(--surface); border-top: 1px solid var(--border);
-    padding: 12px 16px; display: flex; gap: 8px; flex-shrink: 0;
+    background: var(--surface);
+    border-top: 1px solid var(--border);
+    padding: 12px 16px 14px;
+    display: flex; gap: 8px; flex-shrink: 0;
+    align-items: flex-end;
   }
   .input-area textarea {
     flex: 1; background: var(--bg); border: 1px solid var(--border);
-    border-radius: var(--radius); color: var(--text); padding: 10px 14px;
-    font-size: 14px; font-family: var(--font); resize: none;
-    min-height: 44px; max-height: 100px; outline: none;
+    border-radius: var(--radius); color: var(--text);
+    padding: 10px 14px; font-size: 14px; font-family: var(--font);
+    resize: none; min-height: 42px; max-height: 120px;
+    line-height: 1.5;
   }
-  .input-area textarea:focus { border-color: var(--accent); }
+  .input-area textarea::placeholder { color: var(--text-tertiary); }
+  .input-area textarea:focus {
+    border-color: var(--brand); box-shadow: 0 0 0 1px var(--brand);
+  }
 
+  .send-btn {
+    width: 38px; height: 38px; border-radius: 10px;
+    background: var(--brand-dim); border: none;
+    color: #0f0f0f; cursor: pointer; font-size: 16px;
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0; transition: background .12s;
+  }
+  .send-btn:hover { background: var(--brand); }
+
+  /* Redirect banner */
   .redirect-banner {
-    background: var(--success); color: #000; padding: 12px 16px;
-    text-align: center; font-weight: 600; font-size: 14px; flex-shrink: 0;
-    display: none;
+    background: var(--brand); color: #0f0f0f;
+    padding: 12px 16px; text-align: center;
+    font-weight: 600; font-size: 14px; flex-shrink: 0;
+    display: none; letter-spacing: -0.01em;
+  }
+
+  @media (max-width: 480px) {
+    .header { padding: 8px 12px; gap: 8px; }
+    .header-title { font-size: 14px; }
+    .content { padding: 24px 16px; }
+    .input-area { padding: 10px 12px 12px; }
   }
 </style>
 </head>
 <body>
 
 <div class="header">
-  <div class="status-dot" id="status-dot"></div>
-  <span class="header-title">DeepAgent Gateway</span>
-  <div class="auto-wake enabled" id="auto-wake-box">
+  <div class="logo">DA</div>
+  <span class="header-title">DeepAgent</span>
+  <div class="auto-wake on" id="auto-wake-box">
     <span>Auto-Wake</span>
     <div class="toggle on" id="auto-wake-toggle" onclick="toggleAutoWake()"></div>
   </div>
-  <span class="header-sub" id="status-label">Server offline</span>
-  <button class="btn" onclick="wakeServer()">Wake Server</button>
+  <div class="header-actions">
+    <span class="status-label" id="status-label">offline</span>
+    <div class="status-dot" id="status-dot"></div>
+    <button class="btn" onclick="wakeServer()">Wake</button>
+  </div>
 </div>
 
 <div class="redirect-banner" id="redirect-banner">
-  Server ist online! Leite weiter zur DeepAgentUI...
+  Server online — leite weiter...
 </div>
 
 <div class="content" id="content">
-  <div class="icon">&#9889;</div>
-  <div class="title">DeepAgent Server ist offline</div>
+  <div class="icon-offline">&#9889;</div>
+  <div class="title">Server ist offline</div>
   <div class="subtitle">
-    Der AI-Stack-PC ist gerade nicht erreichbar.<br>
-    Deine Nachricht wird gespeichert und automatisch verarbeitet,
-    sobald der Server wieder online ist.
+    Der AI-Stack ist gerade nicht erreichbar.<br>
+    Deine Nachricht wird gespeichert und automatisch
+    verarbeitet, sobald der Server online ist.
   </div>
-  <div class="queue-count" id="queue-info"></div>
-  <button class="btn accent" onclick="wakeServer()" style="margin-top:8px">
+  <div id="queue-info"></div>
+  <button class="btn primary" onclick="wakeServer()" style="margin-top:4px">
     Server aufwecken
   </button>
 </div>
 
 <div class="input-area">
-  <textarea id="input" placeholder="Nachricht eingeben... (Enter zum Senden)"
+  <textarea id="input" placeholder="Nachricht an DeepAgent..."
             onkeydown="onKeyDown(event)" rows="1"></textarea>
-  <button class="btn accent" onclick="sendMessage()">Senden</button>
+  <button class="send-btn" onclick="sendMessage()" title="Senden">&#8593;</button>
 </div>
 
 <script>
@@ -161,15 +238,10 @@ async function loadSettings() {
 }
 
 function updateToggle() {
-  const toggle = document.getElementById('auto-wake-toggle');
-  const box = document.getElementById('auto-wake-box');
-  if (autoWake) {
-    toggle.classList.add('on');
-    box.classList.add('enabled');
-  } else {
-    toggle.classList.remove('on');
-    box.classList.remove('enabled');
-  }
+  const t = document.getElementById('auto-wake-toggle');
+  const b = document.getElementById('auto-wake-box');
+  t.classList.toggle('on', autoWake);
+  b.classList.toggle('on', autoWake);
 }
 
 async function toggleAutoWake() {
@@ -192,13 +264,14 @@ async function checkStatus() {
       if (!wasOnline) {
         wasOnline = true;
         document.getElementById('redirect-banner').style.display = 'block';
-        document.getElementById('status-dot').style.background = 'var(--success)';
-        document.getElementById('status-dot').style.animation = 'none';
-        document.getElementById('status-label').textContent = 'Server online';
+        document.getElementById('status-dot').classList.add('online');
+        document.getElementById('status-label').textContent = 'online';
         setTimeout(() => location.reload(), 2000);
       }
     } else {
       wasOnline = false;
+      document.getElementById('status-dot').classList.remove('online');
+      document.getElementById('status-label').textContent = 'offline';
     }
   } catch(e) {}
 }
@@ -208,9 +281,12 @@ async function loadQueueCount() {
     const r = await fetch(API + '/history?limit=1000');
     const data = await r.json();
     const queued = (data.messages || []).filter(m => m.status === 'queued').length;
+    const el = document.getElementById('queue-info');
     if (queued > 0) {
-      document.getElementById('queue-info').textContent =
-        queued + ' Nachricht' + (queued>1?'en':'') + ' in der Warteschlange';
+      el.innerHTML = '<span class="queue-badge">' +
+        queued + ' Nachricht' + (queued>1?'en':'') + ' in Queue</span>';
+    } else {
+      el.innerHTML = '';
     }
   } catch(e) {}
 }
@@ -220,6 +296,7 @@ async function sendMessage() {
   const text = input.value.trim();
   if (!text) return;
   input.value = '';
+  input.style.height = 'auto';
 
   const form = new FormData();
   form.append('content', text);
@@ -231,9 +308,9 @@ async function sendMessage() {
 
 async function wakeServer() {
   const label = document.getElementById('status-label');
-  label.textContent = 'Wake wird gesendet...';
+  label.textContent = 'wake...';
   try { await fetch(API + '/wake', { method: 'POST' }); } catch(e) {}
-  label.textContent = 'Warte auf Server...';
+  label.textContent = 'warte...';
 }
 
 function onKeyDown(e) {
