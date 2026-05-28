@@ -1,0 +1,17 @@
+[Unit]
+Description=Auto-update DeepAgent ARM Gateway
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/deepagent-arm-gateway/scripts/auto-update.sh
+User=root
+StandardOutput=journal
+StandardError=journal
+
+# Security
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/opt/deepagent-arm-gateway

@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DeepAgent — Offline Gateway</title>
+<style>
+  :root {
+    --bg: #0d1117;
+    --surface: #161b22;
+    --border: #30363d;
+    --text: #c9d1d9;
+    --text-muted: #8b949e;
+    --accent: #58a6ff;
+    --accent-dim: #1f6feb;
+    --danger: #f85149;
+    --success: #3fb950;
+    --warn: #d29922;
+    --radius: 8px;
+    --font: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: var(--font);
+    background: var(--bg);
+    color: var(--text);
+    height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .header {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 6px 12px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+    flex-wrap: wrap;
+  }
+  .header-title { font-size: 14px; font-weight: 600; color: var(--text); }
+  .status-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+  .status-dot.online { background: var(--success); }
+  .status-dot.offline { background: var(--danger); }
+  .status-text { font-size: 11px; color: var(--text-muted); margin-left: auto; }
+
+  .tabs { display: flex; gap: 2px; margin: 0 8px; }
+  .tab-btn {
+    background: none; border: none; color: var(--text-muted);
+    padding: 6px 10px; font-size: 13px; cursor: pointer;
+    border-bottom: 2px solid transparent; transition: all .15s;
+  }
+  .tab-btn:hover { color: var(--text); }
+  .tab-btn.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+  .btn {
+    background: var(--surface); border: 1px solid var(--border);
+    color: var(--text); padding: 4px 10px; border-radius: var(--radius);
+    cursor: pointer; font-size: 12px; transition: background .15s;
+  }
+  .btn:hover { background: var(--border); }
+  .btn.accent { background: var(--accent-dim); border-color: var(--accent-dim); color: #fff; }
+
+  .alert-banner {
+    background: var(--warn); color: #000; padding: 6px 12px;
+    text-align: center; font-size: 12px; flex-shrink: 0; font-weight: 500;
+  }
+
+  /* Chat */
+  .view { flex: 1; overflow: hidden; display: none; flex-direction: column; }
+  .view.active { display: flex; }
+  .messages { flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+  .msg { max-width: 80%; padding: 8px 12px; border-radius: var(--radius); font-size: 13px; line-height: 1.5; word-wrap: break-word; white-space: pre-wrap; }
+  .msg.user { align-self: flex-end; background: var(--accent-dim); color: #fff; }
+  .msg.assistant { align-self: flex-start; background: var(--surface); border: 1px solid var(--border); }
+  .msg .meta { font-size: 10px; color: var(--text-muted); margin-top: 3px; }
+  .msg .badge { font-size: 9px; padding: 1px 5px; border-radius: 8px; background: var(--border); margin-left: 4px; }
+  .empty-state { color: var(--text-muted); text-align: center; margin-top: 30px; font-size: 13px; line-height: 1.7; }
+
+  /* Input */
+  .input-area {
+    background: var(--surface); border-top: 1px solid var(--border);
+    padding: 8px 12px; display: flex; gap: 6px; flex-shrink: 0;
+  }
+  .input-area textarea {
+    flex: 1; background: var(--bg); border: 1px solid var(--border);
+    border-radius: var(--radius); color: var(--text); padding: 7px 10px;
+    font-size: 13px; font-family: var(--font); resize: none;
+    min-height: 38px; max-height: 100px; outline: none;
+  }
+  .input-area textarea:focus { border-color: var(--accent); }
+  .file-label {
+    display: flex; align-items: center; justify-content: center;
+    width: 34px; height: 34px; border-radius: var(--radius);
+    border: 1px solid var(--border); cursor: pointer; font-size: 16px; color: var(--text-muted);
+  }
+  .file-label:hover { color: var(--accent); }
+  #file-input { display: none; }
+
+  /* Media Gallery */
+  .gallery { flex: 1; overflow-y: auto; padding: 12px; }
+  .gallery-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
+  .gallery-item {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); overflow: hidden; transition: border-color .15s;
+  }
+  .gallery-item:hover { border-color: var(--accent); }
+  .gallery-item img {
+    width: 100%; height: 100px; object-fit: cover; background: #0d1117;
+  }
+  .gallery-item .info { padding: 6px 8px; }
+  .gallery-item .name { font-size: 11px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .gallery-item .size { font-size: 10px; color: var(--text-muted); margin-top: 2px; }
+  .gallery-item a { text-decoration: none; color: inherit; display: block; }
+  .gallery-stats { margin-bottom: 10px; font-size: 12px; color: var(--text-muted); }
+
+  .spinner {
+    display: inline-block; width: 12px; height: 12px;
+    border: 2px solid var(--border); border-top-color: var(--accent);
+    border-radius: 50%; animation: spin .6s linear infinite; margin-right: 4px;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="status-dot offline" id="status-dot"></div>
+  <span class="header-title">Gateway</span>
+  <div class="tabs">
+    <button class="tab-btn active" onclick="switchTab('chat')">Chat</button>
+    <button class="tab-btn" onclick="switchTab('gallery')">Media Gallery</button>
+  </div>
+  <span class="status-text" id="status-label">offline</span>
+  <button class="btn" onclick="wakeServer()">Wake</button>
+  <button class="btn" onclick="location.reload()">Reload</button>
+</div>
+
+<div class="alert-banner" id="alert-banner" style="display:none"></div>
+
+<!-- Chat View -->
+<div class="view active" id="view-chat">
+  <div class="messages" id="messages">
+    <div class="empty-state">
+      <p><strong>DeepAgent Server ist offline.</strong></p>
+      <p>Deine Nachrichten werden gespeichert und beim Server-Start<br>
+      automatisch an den AI-Stack weitergeleitet.</p>
+      <p style="margin-top:6px"><button class="btn accent" onclick="wakeServer()">Server aufwecken</button></p>
+    </div>
+  </div>
+  <div class="input-area">
+    <label class="file-label" title="Datei anhängen">+<input type="file" id="file-input" onchange="onFileSelected()"></label>
+    <textarea id="input" placeholder="Nachricht... (Enter = senden)" onkeydown="onKeyDown(event)" rows="1"></textarea>
+    <button class="btn accent" onclick="sendMessage()">Senden</button>
+  </div>
+</div>
+
+<!-- Media Gallery View -->
+<div class="view" id="view-gallery">
+  <div class="gallery" id="gallery"></div>
+</div>
+
+<script>
+const API = '/api/gateway';
+let sessionId = 'default';
+let selectedFile = null;
+let pollTimer = null;
+let currentTab = 'chat';
+
+function switchTab(tab) {
+  currentTab = tab;
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  if (tab === 'chat') {
+    document.querySelector('.tab-btn:first-child').classList.add('active');
+    document.getElementById('view-chat').classList.add('active');
+  } else {
+    document.querySelector('.tab-btn:last-child').classList.add('active');
+    document.getElementById('view-gallery').classList.add('active');
+    loadGallery();
+  }
+}
+
+async function init() {
+  await checkStatus();
+  await loadHistory();
+  pollTimer = setInterval(checkStatus, 10000);
+}
+
+async function checkStatus() {
+  try {
+    const r = await fetch(API + '/status');
+    const s = await r.json();
+    updateStatus(s.server === 'online');
+    if (s.server === 'online') {
+      showAlert('Server online! Seite wird neu geladen...', 'success');
+      setTimeout(() => location.reload(), 2000);
+    }
+  } catch (e) { updateStatus(false); }
+}
+
+function updateStatus(online) {
+  const dot = document.getElementById('status-dot');
+  const label = document.getElementById('status-label');
+  dot.className = 'status-dot ' + (online ? 'online' : 'offline');
+  label.textContent = online ? 'online' : 'offline';
+}
+
+function showAlert(msg, type) {
+  const b = document.getElementById('alert-banner');
+  b.style.display = 'block';
+  b.style.background = type === 'success' ? 'var(--success)' : 'var(--warn)';
+  b.style.color = type === 'success' ? '#000' : '#000';
+  b.textContent = msg;
+  setTimeout(() => b.style.display = 'none', 5000);
+}
+
+async function loadHistory() {
+  try {
+    const r = await fetch(API + '/history?session_id=' + sessionId);
+    const data = await r.json();
+    const c = document.getElementById('messages');
+    c.innerHTML = '';
+    if (!data.messages || !data.messages.length) {
+      c.innerHTML = '<div class="empty-state"><p><strong>Server offline.</strong></p><p>Messages werden gequeued.</p></div>';
+      return;
+    }
+    for (const m of data.messages) addMessage(m.role, m.content, m.created_at, m.status);
+    c.scrollTop = c.scrollHeight;
+  } catch (e) { console.error(e); }
+}
+
+function addMessage(role, content, time, status) {
+  const c = document.getElementById('messages');
+  const e = c.querySelector('.empty-state'); if (e) e.remove();
+  const d = document.createElement('div');
+  d.className = 'msg ' + role;
+  d.innerHTML = escapeHtml(content) + '<div class="meta">' + (time||'') + (status?' <span class="badge">'+status+'</span>':'') + '</div>';
+  c.appendChild(d);
+  c.scrollTop = c.scrollHeight;
+}
+
+async function sendMessage() {
+  const input = document.getElementById('input');
+  const text = input.value.trim();
+  if (!text && !selectedFile) return;
+  input.value = ''; input.style.height = 'auto';
+  const form = new FormData();
+  form.append('session_id', sessionId);
+  if (text) form.append('content', text);
+  if (selectedFile) { form.append('file', selectedFile); selectedFile = null; document.getElementById('file-input').value = ''; }
+  addMessage('user', text || '[Datei]', new Date().toLocaleTimeString(), 'queued');
+  try {
+    await fetch(API + '/message', { method: 'POST', body: form });
+    await loadHistory();
+  } catch (e) { showAlert('Senden fehlgeschlagen', 'warn'); }
+}
+
+async function wakeServer() {
+  showAlert('Wake-Signal wird gesendet...', 'warn');
+  try { await fetch(API + '/wake', { method: 'POST' }); } catch {}
+}
+
+async function loadGallery() {
+  const g = document.getElementById('gallery');
+  g.innerHTML = '<div class="spinner"></div> Laden...';
+  try {
+    const r = await fetch(API + '/media');
+    const data = await r.json();
+    if (!data.media || !data.media.length) {
+      g.innerHTML = '<div class="empty-state"><p>Keine Mediendateien vorhanden.</p></div>';
+      return;
+    }
+    let totalMB = 0;
+    data.media.forEach(m => totalMB += (m.size_bytes || 0) / 1024 / 1024);
+    let html = '<div class="gallery-stats">' + data.count + ' Dateien, ~' + totalMB.toFixed(1) + ' MB</div>';
+    html += '<div class="gallery-grid">';
+    for (const m of data.media) {
+      const isImg = (m.mime_type||'').startsWith('image/');
+      html += '<div class="gallery-item">';
+      if (isImg) {
+        html += '<a href="' + m.url + '" target="_blank"><img src="' + m.url + '" alt="' + escapeHtml(m.filename) + '"></a>';
+      } else {
+        html += '<a href="' + m.url + '" target="_blank"><div style="height:100px;display:flex;align-items:center;justify-content:center;font-size:32px;color:var(--text-muted)">&#128196;</div></a>';
+      }
+      html += '<div class="info"><div class="name">' + escapeHtml(m.filename) + '</div>';
+      html += '<div class="size">' + ((m.size_bytes||0)/1024).toFixed(1) + ' KB</div></div></div>';
+    }
+    html += '</div>';
+    g.innerHTML = html;
+  } catch (e) { g.innerHTML = '<div class="empty-state">Fehler beim Laden.</div>'; }
+}
+
+function onFileSelected() {
+  const i = document.getElementById('file-input');
+  if (i.files.length) selectedFile = i.files[0];
+}
+
+function onKeyDown(e) {
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); }
+}
+
+function escapeHtml(text) {
+  const d = document.createElement('div'); d.textContent = text; return d.innerHTML;
+}
+
+init();
+</script>
+</body>
+</html>

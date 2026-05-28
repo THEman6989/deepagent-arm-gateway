@@ -1,0 +1,12 @@
+[Unit]
+Description=Auto-update Timer for DeepAgent ARM Gateway
+Requires=deepagent-gateway-update.service
+
+[Timer]
+OnBootSec=5min
+OnUnitActiveSec=30min
+RandomizedDelaySec=60
+Persistent=true
+
+[Install]
+WantedBy=timers.target

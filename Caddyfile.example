@@ -1,0 +1,48 @@
+# Caddyfile Beispiel für DeepAgent Gateway
+# Caddy ist ARM64-kompatibel und sehr leichtgewichtig.
+#
+# Install: sudo apt install caddy
+# Oder:    curl -fsSL https://getcaddy.com | bash
+#
+# Dieses Beispiel setzt voraus:
+# - Gateway läuft auf localhost:3000 (GATEWAY_PUBLIC_PORT)
+# - Caddy auf Port 80/443 (öffentlich, optional mit HTTPS)
+#
+# Nutzung: caddy run --config /etc/caddy/Caddyfile
+
+# --- Variante A: Caddy vor dem Gateway (für HTTPS) ---
+
+deepagent.meinedomain.de {
+    # Reverse Proxy zum Gateway (immer auf derselben IP:Port)
+    reverse_proxy localhost:3000 {
+        # WebSocket-Support für Streaming
+        header_up X-Forwarded-For {remote_host}
+        header_up X-Forwarded-Proto {scheme}
+    }
+
+    # Optional: automatisches Let's Encrypt
+    # tls admin@meinedomain.de
+
+    # Logs begrenzen
+    log {
+        output file /var/log/caddy/deepagent.log {
+            roll_size 10mb
+            roll_keep 3
+        }
+    }
+}
+
+# --- Variante B: Gateway direkt (kein Caddy) ---
+# Gateway bindet direkt auf Port 3000 ohne vorgeschalteten Proxy.
+# Das ist die einfachste Variante für lokales Netz ohne HTTPS.
+# Einfach den Gateway starten und http://<ROCK2A-IP>:3000 aufrufen.
+
+# --- Variante C: Caddy als Primary, Gateway auf internem Port ---
+# Gateway auf 127.0.0.1:3001, Caddy auf 0.0.0.0:3000
+# (wenn der Gateway-Port 3000 mit dem echten DeepAgentUI kollidiert)
+
+# deepagent-gateway.local:3000 {
+#     reverse_proxy 127.0.0.1:3001 {
+#         header_up Host {host}
+#     }
+# }

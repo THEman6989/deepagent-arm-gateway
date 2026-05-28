@@ -1,0 +1,59 @@
+[Unit]
+Description=DeepAgent Gateway — Offline Queue & Reverse Proxy
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=deepagent
+Group=deepagent
+WorkingDirectory=/opt/deepagent-arm-gateway
+EnvironmentFile=-/opt/deepagent-arm-gateway/.env
+ExecStartPre=-/usr/bin/git -C /opt/deepagent-arm-gateway pull origin master
+ExecStartPre=-/opt/deepagent-arm-gateway/venv/bin/pip install -q -r /opt/deepagent-arm-gateway/requirements.txt
+ExecStart=/opt/deepagent-arm-gateway/venv/bin/python -m deepagent_gateway.main
+
+# Environment
+Environment=GATEWAY_PUBLIC_PORT=3000
+Environment=GATEWAY_HOST=0.0.0.0
+Environment=DEEPAGENT_TARGET_URL=http://192.168.178.100:3000
+Environment=DEEPAGENT_HEALTH_URL=http://192.168.178.100:3000/
+Environment=HEALTH_CHECK_INTERVAL=10
+Environment=HEALTH_CHECK_TIMEOUT=5
+Environment=HEALTH_CHECK_UP_THRESHOLD=2
+Environment=WAKE_MODE=wol
+Environment=WAKE_WOL_MAC=00:11:22:33:44:55
+Environment=WAKE_HTTP_URL=
+Environment=GATEWAY_DB_PATH=/var/lib/deepagent-gateway/gateway.db
+Environment=GATEWAY_MEDIA_DIR=/var/lib/deepagent-gateway/media
+Environment=GATEWAY_MEDIA_LIMIT_MB=2048
+Environment=GATEWAY_TEXT_LIMIT_MB=3072
+Environment=GATEWAY_ADMIN_TOKEN=
+Environment=AI_STACK_QUEUE_INGEST_URL=http://192.168.178.100:8123/api/queue/ingest
+Environment=AI_STACK_QUEUE_INGEST_TOKEN=
+Environment=GATEWAY_LOG_LEVEL=info
+
+# SD-Karten-schonend: Logs limitieren
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=deepagent-gateway
+
+# Journal-Limits (in /etc/systemd/journald.conf oder hier):
+# MaxRetentionSec=7day
+# MaxFileSec=1day
+# RuntimeMaxFiles=5
+
+# Restart bei Crash
+Restart=on-failure
+RestartSec=10
+
+# Security hardening
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/var/lib/deepagent-gateway
+ReadOnlyPaths=/opt/deepagent-gateway
+
+[Install]
+WantedBy=multi-user.target
